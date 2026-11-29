@@ -194,6 +194,19 @@ over the 669 test days:
 ### Decision
 
 The rule from #36 is met: whole trips are within ±5%, overall and in the top tenth, and the cell log loss
-(0.04794) is below 0.04829. The cells don't change, only how a trip combines them. #36 is closed. Short trips
-are still 7% low, and their windows are mostly part-hours, so spreading an hour's chance evenly across it is
-the next suspect.
+(0.04794) is below 0.04829. The cells don't change, only how a trip combines them, so #36 is closed.
+
+The rule judges a point estimate, and a noisy one. Resampling the 669 test days, the 95% interval for whole
+trips is 0.90–1.02, and 0.94–1.06 fed actual rates. The fix itself isn't noise: every trip's window gains the
+same minute, so every trip's chance moves the same way.
+
+### Ruled out: an hour's chance spread evenly across it
+
+Short trips are still 7% low, and their windows are mostly part-hours, so spreading each hour's chance evenly
+across its minutes was the next suspect. Delays aren't quite even within an hour: since 2014 the last 10
+minutes have had 6% more than an even share, and minutes 10–30 about 3% fewer. Weighting each hour's share by
+that profile, taken from 2014–2024 only, moved whole trips from 0.959 to 0.960 and 3-station trips from 0.934
+to 0.936, with log loss 0.16261 → 0.16262. It isn't worth the code.
+
+By departure time, the model's trips run from 7% high (08:00) to 12% low (17:30). Each departure's interval is
+about ±12%, though, so this doesn't single out an hour yet.
