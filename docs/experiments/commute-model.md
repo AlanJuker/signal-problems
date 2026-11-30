@@ -173,3 +173,40 @@ Serve the third row. Its log loss gain is small (10 of 15 weeks happens by chanc
 commute hours the chance the commute check shows goes from about 15% low to about 6% low. The cost is the top
 tenth of cells running 9% high. #36 stays open, since whole trips are still outside ±5%.
 
+## The window's last minute (#36)
+
+Even fed each station's actual rate, combining cells landed 3% short of what happened, at every trip length.
+The cause was a minute. Delays are logged to the minute, and a trip counts as hit when one is logged anywhere
+from the window's first minute to its last, both included. The shares of each hour that the combination uses
+left the last minute out, so a window from 07:50 to 08:26 counted 36 minutes of chance against 37 of delays.
+Leaving that minute out of what happened, instead, drops it by 2.3%. The shares now count it.
+
+It's a fix, not a setting, so nothing was chosen on 2024. With data through 31 October 2026, on the 712 trips
+over the 669 test days:
+
+| Whole trips, predicted ÷ observed | All | Top tenth | 3 stations | 6 stations | 10 stations | Log loss ↓ |
+|---|---|---|---|---|---|---|
+| Actual rate per station and hour, before | 0.968 | | 0.929 | 0.965 | 0.981 | |
+| Actual rate per station and hour, now | 0.992 | | 0.958 | 0.991 | 1.003 | |
+| Corrected model, before | 0.936 | 0.947 | 0.906 | 0.935 | 0.946 | 0.16268 |
+| **Corrected model, now** | **0.959** | **0.969** | 0.934 | 0.960 | 0.966 | **0.16261** |
+
+### Decision
+
+The rule from #36 is met: whole trips are within ±5%, overall and in the top tenth, and the cell log loss
+(0.04794) is below 0.04829. The cells don't change, only how a trip combines them, so #36 is closed.
+
+The rule judges a point estimate, and a noisy one. Resampling the 669 test days, the 95% interval for whole
+trips is 0.90–1.02, and 0.94–1.06 fed actual rates. The fix itself isn't noise: every trip's window gains the
+same minute, so every trip's chance moves the same way.
+
+### Ruled out: an hour's chance spread evenly across it
+
+Short trips are still 7% low, and their windows are mostly part-hours, so spreading each hour's chance evenly
+across its minutes was the next suspect. Delays aren't quite even within an hour: since 2014 the last 10
+minutes have had 6% more than an even share, and minutes 10–30 about 3% fewer. Weighting each hour's share by
+that profile, taken from 2014–2024 only, moved whole trips from 0.959 to 0.960 and 3-station trips from 0.934
+to 0.936, with log loss 0.16261 → 0.16262. It isn't worth the code.
+
+By departure time, the model's trips run from 7% high (08:00) to 12% low (17:30). Each departure's interval is
+about ±12%, though, so this doesn't single out an hour yet.
