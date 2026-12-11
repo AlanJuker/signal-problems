@@ -121,6 +121,7 @@ make ingest-history   # add 2014–2024 as well: 268,000 rows (~40 s)
 make ingest-surface  # add streetcar and bus delays since 2025, by route (~10 s)
 make ingest-surface-history  # and back to 2014: 850,000 rows (~2 min)
 make model     # optional: train the delay model and store next week's forecasts (~10 s)
+make refresh   # each month: the new subway, streetcar and bus logs, then the model again
 ```
 
 API docs are at http://localhost:8000/docs.

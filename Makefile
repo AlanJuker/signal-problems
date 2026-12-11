@@ -1,4 +1,4 @@
-.PHONY: up down ingest ingest-history ingest-surface ingest-surface-history model check check-backend check-frontend api-types
+.PHONY: up down ingest ingest-history ingest-surface ingest-surface-history model refresh check check-backend check-frontend api-types
 
 up: ## Start PostgreSQL, the API and the web app on http://localhost:8080
 	docker compose up --build -d
@@ -23,6 +23,10 @@ ingest-surface-history: ## Also load streetcar and bus delays back to 2014 (~850
 model: ## Train the delay model and store next week's forecasts (rebuilds the API with ML=true)
 	ML=true docker compose up --build --detach --wait api
 	docker compose exec api signal-problems train-model
+
+refresh: ## Load the latest subway, streetcar and bus logs, then retrain: the monthly job a deploy schedules
+	ML=true docker compose up --build --detach --wait api
+	docker compose exec api signal-problems refresh
 
 check: check-backend check-frontend ## Everything CI runs
 
