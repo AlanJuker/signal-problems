@@ -53,6 +53,10 @@ def main(argv: list[str] | None = None) -> None:
         "train-model",
         help="store next week's delay forecasts for the commute check (needs --group ml)",
     )
+    commands.add_parser(
+        "refresh",
+        help="import the current subway, streetcar and bus logs, then train-model: the monthly job",
+    )
     args = parser.parse_args(argv)
 
     if args.command == "model-eval":
@@ -70,31 +74,43 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(schema, indent=2, ensure_ascii=False))
         return
 
+    if args.command == "refresh":
+        # The City publishes the logs monthly and a forecast covers the week after the data
+        # ends, so retraining only changes anything after new data: one job does both.
+        for mode in ["subway", *Mode]:
+            print(f"{mode.capitalize()}:\n{run_ingest(mode, None, history=False)}\n", flush=True)
+        print(run_train_model())
+        return
+
+    print(run_ingest(args.mode, args.csv, args.history))
+
+
+def run_ingest(mode: str, csv: Path | None, history: bool) -> str:
     engine = make_engine(DATABASE_URL)
     try:
         with httpx.Client(timeout=60) as client, Session(engine) as session:
-            if args.mode == "subway":
+            if mode == "subway":
                 source: DelaySource = (
-                    CsvFileSource(args.csv)
-                    if args.csv
-                    else TorontoOpenDataSource(client, include_history=args.history)
+                    CsvFileSource(csv)
+                    if csv
+                    else TorontoOpenDataSource(client, include_history=history)
                 )
                 resolver = StationResolver(TTC_SUBWAY)
                 text = format_report(IngestDelays(source, SqlDelayRepository(session), resolver)())
             else:
-                mode = Mode(args.mode)
+                surface = Mode(mode)
                 source = (
-                    CsvFileSource(args.csv)
-                    if args.csv
+                    CsvFileSource(csv)
+                    if csv
                     else TorontoOpenDataSource(
-                        client, include_history=args.history, package=SURFACE[mode]
+                        client, include_history=history, package=SURFACE[surface]
                     )
                 )
                 repository = SqlSurfaceDelayRepository(session)
-                text = format_surface_report(IngestSurfaceDelays(source, repository, mode)())
+                text = format_surface_report(IngestSurfaceDelays(source, repository, surface)())
     finally:
         engine.dispose()  # close pooled connections instead of leaving them to the GC
-    print(text)
+    return text
 
 
 def format_report(report: IngestReport) -> str:
