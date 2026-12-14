@@ -150,3 +150,32 @@ def test_surface_history_reads_that_mode_s_package(
     monkeypatch.setattr(cli, "TorontoOpenDataSource", FakeSource)
     cli.main(["ingest", "--mode", "streetcar", "--history"])
     assert created == [(True, "ttc-streetcar-delay-data")]
+
+
+def test_refresh_imports_every_current_log_then_trains(
+    database_url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    created: list[tuple[bool, str | None]] = []
+
+    class FakeSource:
+        def __init__(
+            self, _client: object, *, include_history: bool, package: Package | None = None
+        ) -> None:
+            created.append((include_history, package.id if package else None))
+
+        def fetch(self) -> list[object]:
+            return []
+
+    monkeypatch.setattr(cli, "DATABASE_URL", database_url)
+    monkeypatch.setattr(cli, "TorontoOpenDataSource", FakeSource)
+    monkeypatch.setattr(cli, "run_train_model", lambda: "Stored 0 forecasts")
+    cli.main(["refresh"])
+
+    assert created == [
+        (False, None),
+        (False, "ttc-streetcar-delay-data"),
+        (False, "ttc-bus-delay-data"),
+    ]
+    out = capsys.readouterr().out
+    assert out.index("Subway:") < out.index("Streetcar:") < out.index("Bus:")
+    assert out.rstrip().endswith("Stored 0 forecasts")
